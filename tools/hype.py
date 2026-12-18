@@ -14,10 +14,11 @@ OUT.mkdir(exist_ok=True)
 # Title lines, path under home, first frame at native fps, frames advanced,
 # normalized focus at start and end, visible fraction of height in portrait/wide.
 GAMES = [
-    ('SORCMERC','sorcmerc/trailer_tmp/clips/short_boss.avi',423,57,(.70,.424),(.69,.44),.75,.78),
-    ('I AM A|ROGUE','i-am-a-rogue/trailer_tmp/cyan/take%08d.png',457,47,(.5,.5),(.45,.5),.318,.228),
-    ('BATTLING|BUNS','battling-buns/trailer_tmp/%d.jpg',258,51,(.50,.559),(.50,.539),.71,.298),
+    ('SORCMERC','sorcmerc/trailer_tmp/clips/short_boss.avi',417,47,(.70,.473),(.735,.48),.715,.72),
+    ('I AM A|ROGUE','i-am-a-rogue/trailer_tmp/review/take%08d.png',483,47,(.5,.5),(.45,.5),.318,.228),
+    ('BATTLING|BUNS','battling-buns/trailer_tmp/%d.jpg',258,51,(.50,.581),(.50,.576),.772,.298),
     ('POP OFF','games-for-casuals/pop-off/shorts/p%d.jpg',247,43,(.50,.50),(.50,.50),.65,.305),
+    ('SWARM','games-for-casuals/swarm/shorts/short_9x16.mp4',243,47,(.54,.526),(.58,.595),.57,.397),
     ('HORDE','trailpartyops/trailer_tmp/clips/w19.avi',451,62,(.50,.5),(.54,.52),.65,.69),
     ('YET ANOTHER|4X','repos/yetanother4x/build/short/raw.avi',322,68,(.60,.57),(.51,.57),.78,.74),
 ]
@@ -63,68 +64,90 @@ WHITE='#fffdf0'
 def center(im, layer, x, y):
     im.paste(layer,(round(x-layer.width/2),round(y-layer.height/2)),layer)
 
-def plaque(name,i,w,h):
-    tall=w<h
-    im=Image.new('RGBA',(w*2,round(h*.52)))
-    d=ImageDraw.Draw(im)
-    y=im.height//2
-    lines=name.split('|') if tall else [name.replace('|',' ')]
-    size=int(min(w*.174,h*.175))
-    depth=int(size*(.74 if len(lines)==1 else 1.26))
-    r=random.Random(12)
-    d.rectangle((0,y-depth,w*2,y+depth),INK)
-    for side in (-1,1):
-        edge=y+side*depth
-        for j in range(95):
-            x=r.randrange(w//3,5*w//3)
-            a=r.randint(4,54)
-            d.polygon([(x,edge-side*3),(x+260,edge-side*3),(x+side*440,edge+side*a)],INK)
-        d.line((w*.52,edge,w*1.48,edge),LIME,width=5)
-    for j,line in enumerate(lines):
-        width=int(min(w*(.89 if tall else .82),size*(.78*len(line)+.29)))
-        yy=y+(j-(len(lines)-1)/2)*size*1.05
-        center(im,lettering(line,width,size,LIME if j==len(lines)-1 else WHITE),w,yy)
-    return im.rotate(5,resample=Image.Resampling.BICUBIC,expand=True)
+# Freeze subject x, crop centre y, and crop height in source coordinates.
+FOCUS = [
+    (.737,.47,.596), (.425,.54,.30), (.255,.525,.56),
+    (.5,.52,.61), (.661,.631,.622), (.52,.60,.465), (.468,.555,.56),
+]
 
-def source(game,tall):
+def slot(i,w,h):
+    cols,row,k= (7,0,i) if w>h else ((4,0,i) if i<4 else (3,1,i-4))
+    height=h if w>h else h//2
+    return (round(w*k/cols),row*height,round(w*(k+1)/cols),(row+1)*height)
+
+def panel(frame,box,size):
+    return frame.resize(size,Image.Resampling.NEAREST if frame.width==640 else Image.Resampling.BICUBIC,box=box)
+
+def crop(frame,x,y,z,aspect):
+    dh=min(frame.height*z,frame.width/aspect)
+    dw=dh*aspect
+    left=max(0,min(frame.width-dw,frame.width*x-dw/2))
+    top=max(0,min(frame.height-dh,frame.height*y-dh/2))
+    return left,top,min(frame.width,left+dw),min(frame.height,top+dh)
+
+def decorate(im,i):
+    w,h=im.size
+    shadow=Image.new('RGB',im.size,INK)
+    mask=Image.fromarray(np.interp(np.arange(h)/h,[0,.1,.51,.68,1],[130,0,0,255,255]).astype('uint8')[:,None])
+    im.paste(shadow,mask=mask.resize(im.size))
+    lines=GAMES[i][0].split('|')
+    for k,line in enumerate(reversed(lines)):
+        height=66 if not k else 41
+        width=min(w-26,int(height*.71*len(line)))
+        center(im,lettering(line,width,height,LIME if not k else WHITE),w/2,h*.815-k*62)
+    d=ImageDraw.Draw(im)
+    d.rectangle((0,0,w-1,h-1),outline=INK,width=4)
+    d.polygon([(w/2-33,h*.88),(w/2+36,h*.88),(w/2+30,h*.89),(w/2-39,h*.89)],LIME)
+    return im
+
+def board(w,h):
+    base=Image.new('RGB',(w,h),INK)
+    d=ImageDraw.Draw(base)
+    for x in range(-h,w,32):
+        d.line((x,0,x+h,h),'#171621',4)
+    for k in range(len(GAMES)):
+        d.rectangle(slot(k,w,h),outline='#302e39',width=3)
+    return base
+
+def source(game):
     name,path,start,count,a,b,ph,wh=game
     file=str(Path.home()/path)
     if '%' in file:
         for j in range(48):
             yield Image.open(file%(start+round(count*j/47))).convert('RGB')
         return
+    width,height=(1080,1920) if name=="SWARM" else (1920,1080)
     # Decode by frame number even for AVI captures missing their seek table.
     cmd=['ffmpeg','-loglevel','error','-threads','3','-i',file,'-an','-vf',
-         f'trim=start_frame={start}:end_frame={start+count+1},scale=1920:1080','-fps_mode','passthrough','-pix_fmt','rgb24','-f','rawvideo','-']
+         f'trim=start_frame={start}:end_frame={start+count+1},scale={width}:{height}','-fps_mode','passthrough','-pix_fmt','rgb24','-f','rawvideo','-']
     with sp.Popen(cmd,stdout=sp.PIPE) as proc:
         k=-1
         for j in range(48):
             while k<round(count*j/47):
-                data=proc.stdout.read(1920*1080*3)
+                data=proc.stdout.read(width*height*3)
                 k+=1
-            yield Image.frombytes('RGB',(1920,1080),data)
+            yield Image.frombytes('RGB',(width,height),data)
         if proc.wait():
             raise RuntimeError(file)
 
 def gameplay(game,w,h):
     name,path,start,count,a,b,ph,wh=game
-    for j,frame in enumerate(source(game,w<h)):
+    for j,frame in enumerate(source(game)):
         t=j/47
         x,y=[v+(u-v)*t for v,u in zip(a,b)]
         if name.startswith("I AM"):
-            y=np.interp(j,[0,8,14,33,40,47],[180,219,218,217,191,181])/360
-            x=np.interp(j,[0,34,44,47],[320,319,308,286])/640
+            y=np.interp(j,[0,10,24,32,47],[218,218,181,181,181])/360
+            x=np.interp(j,[0,20,37,47],[320,317,298,277])/640
             frame=frame.point([round(255*(k/255)**.8) for k in range(256)]*3)
         if name.startswith("BATTLING") and w>h:
-            y=.365
+            y=.445
+        if name=="SWARM" and w>h:
+            y=np.interp(j,[0,14,22,34,47],[.52,.61,.665,.669,.648])
         z=(ph if w<h else wh)*(1-.065*t-.06*max(0,1-j/6)**2)
-        dh=min(frame.height*z,frame.width*h/w)
-        dw=dh*w/h
-        left=max(0,min(frame.width-dw,frame.width*x-dw/2))
-        top=max(0,min(frame.height-dh,frame.height*y-dh/2))
-        method=Image.Resampling.NEAREST if frame.width==640 else Image.Resampling.BICUBIC
-        im=frame.resize((w,h),method,box=(left,top,left+dw,top+dh))
-        yield ImageEnhance.Color(im).enhance(1.24)
+        if name.startswith("BATTLING") and w<h:
+            y=.241+z/2
+        box=crop(frame,x,y,z,w/h)
+        yield frame,box,ImageEnhance.Color(panel(frame,box,(w,h))).enhance(1.24)
 
 def burst(im,j):
     w,h=im.size
@@ -141,6 +164,14 @@ def burst(im,j):
 def segment(i,w,h):
     tall=w<h
     if i==len(GAMES):
+        gray=board(w,h)
+        color=gray.copy()
+        for k in range(i):
+            pos=slot(k,w,h)[:2]
+            for target,mode in [(gray,'gray'),(color,'color')]:
+                target.paste(Image.open(OUT/f'{w}-{k}-{mode}.png'),pos)
+        for j in range(12):
+            yield Image.blend(gray,color,min(1,(j+1)/3))
         mark=Image.open(io.BytesIO(cairosvg.svg2png(url=str(ROOT/'img/lorebound-mark.svg'),scale=4)))
         logo=Image.new('RGBA',(1060,800))
         center(logo,mark.resize((320,400)),530,210)
@@ -149,12 +180,12 @@ def segment(i,w,h):
         for j in range(60):
             im=Image.new('RGB',(w,h),INK)
             if j<10: burst(im,j)
-            s=(.86 if tall else .95)*(1+.64*max(0,1-j/5)**2+.04*j/60)
+            s=(.86 if tall else .95)*(1+(.22 if tall else .37)*max(0,1-j/5)**2+.04*j/60)
             center(im,logo.resize((int(1060*s),int(800*s))),w/2,h/2)
             yield ImageEnhance.Brightness(im).enhance(min(1,(59-j)/9))
         return
     game=GAMES[i]
-    card=plaque(game[0],i,w,h)
+
     def meter(im):
         d=ImageDraw.Draw(im)
         step=round(394/len(GAMES))
@@ -163,32 +194,56 @@ def segment(i,w,h):
             y=int(h*.074)
             pts=[(x,y),(x+step-6,y),(x+step-12,y+17),(x-6,y+17)]
             d.polygon(pts,LIME if k==i else WHITE if k<i else INK,outline="#676776",width=2)
-    for j,im in enumerate(gameplay(game,w,h)):
-        base=im.copy()
+    for j,(frame,box,im) in enumerate(gameplay(game,w,h)):
         if j<8: burst(im,j+2)
-        if j>=45: im=ImageEnhance.Color(im).enhance((48-j)/4)
         meter(im)
         yield im
-    gray=ImageOps.autocontrast(base.convert('L'),cutoff=1).convert('RGB')
+    target=slot(i,w,h)
+    l,t,r,b=target
+    size=(r-l,b-t)
+    focus=crop(frame,*FOCUS[i],size[0]/size[1])
+    color=ImageEnhance.Color(panel(frame,focus,size)).enhance(1.3)
+    gray=ImageOps.autocontrast(frame.convert('L'),cutoff=.5)
+    still=decorate(panel(gray,focus,size).convert('RGB'),i)
+    still.save(OUT/f'{w}-{i}-gray.png')
+    decorate(color,i).save(OUT/f'{w}-{i}-color.png')
+    frame.save(OUT/f'{w}-{i}-source.png')
+    np.save(OUT/f'{w}-{i}.npy',box)
+
+def reveal(i,w,h):
+    frame=Image.open(OUT/f'{w}-{i}-source.png')
+    box=np.load(OUT/f'{w}-{i}.npy')
+    target=slot(i,w,h)
+    l,t,r,b=target
+    focus=crop(frame,*FOCUS[i],(r-l)/(b-t))
+    gray=ImageOps.autocontrast(frame.convert('L'),cutoff=.5)
+    still=Image.open(OUT/f'{w}-{i}-gray.png')
+    base=board(w,h)
+    for k in range(i):
+        base.paste(Image.open(OUT/f'{w}-{k}-gray.png'),slot(k,w,h)[:2])
     for j in range(24):
-        im=gray.copy()
-        if j<9: burst(im,j)
-        if j<3: im=Image.blend(im,Image.new('RGB',im.size,WHITE),.52-j*.21)
-        s=[1.68,1.33,1.1,.96,.98,1][min(j,5)]
-        layer=card if s==1 else card.resize((int(card.width*s),int(card.height*s)))
-        center(im,layer,w/2+(1-s)*w*.32,h*(.69 if tall else .72))
-        meter(im)
-        if j>=21:
-            d=ImageDraw.Draw(im)
-            x=w*(j-21)*.55
-            for offset,color in [(0,LIME),(-.12,INK)]:
-                u=x+w*offset
-                d.polygon([(0,0),(u+.22*w,0),(u-.19*w,h),(0,h)],color)
+        im=base.copy()
+        if j<8:
+            u=1-(1-j/8)**2
+            dest=tuple(round(a+(b-a)*u) for a,b in zip((0,0,w,h),target))
+            # Interpolate the camera centre and height. Match the moving
+            # aperture's aspect ratio so sprites never stretch during docking.
+            x0,y0,x1,y1=[a+(b-a)*u for a,b in zip(box,focus)]
+            aspect=(dest[2]-dest[0])/(dest[3]-dest[1])
+            area=crop(frame,(x0+x1)/(2*frame.width),(y0+y1)/(2*frame.height),
+                      (y1-y0)/frame.height,aspect)
+            tile=panel(gray,area,(dest[2]-dest[0],dest[3]-dest[1])).convert('RGB')
+            if j<3: tile=Image.blend(tile,Image.new('RGB',tile.size,WHITE),.43-j*.15)
+            im.paste(tile,dest[:2])
+            ImageDraw.Draw(im).rectangle(dest,outline=LIME,width=7)
+        else:
+            im.paste(still,(l,t))
+            if j<15: ImageDraw.Draw(im).rectangle(target,outline=LIME,width=16-j)
         yield im
 
 def score():
     sr=48000
-    end=len(GAMES)*2.4
+    end=len(GAMES)*2.4+.4
     mix=np.zeros((round(sr*(end+2)),2))
     rng=np.random.default_rng(86)
     tau=math.tau
@@ -203,7 +258,7 @@ def score():
     def time(d):
         return np.arange(round(sr*d))/sr
     for i in range(len(GAMES)+1):
-        at=2.4*i
+        at=2.4*i if i<len(GAMES) else end
         root=55*2**([0,-2,-4,-5,-4,-2][i%6]/12) if at<end else 55
         # Four-beat break with a stop on the fifth beat and a pickup.
         for j in ([0,3,6,10,11,14,16,22] if at<end else [0]):
@@ -239,17 +294,19 @@ def score():
                 add(hit,.16*np.tanh(2.4*wave(p)+wave(p*2))*np.exp(-t*(4 if at<end else 2.3)),side)
         for j,ratio in enumerate([8,12,16]):
             add(hit+.043*j,.117*wave(t*ratio*root)*np.exp(-6*t),.38*(j-1))
+    t=time(.36)
+    add(end-.4,wave(55*t+2*(1-np.exp(-50*t)))*np.exp(-10*t)+.2*noise(t,3200)*np.exp(-12*t))
     mix[-12000:]*=np.linspace(1,0,12000)[:,None]
     wavfile.write(OUT/'score.wav',sr,np.tanh(mix*.88).astype('float32'))
 
 
 def encode(job):
-    w,h,i=job
-    path=OUT/f'{w}-{i}.mp4'
+    w,h,i,fn=job
+    path=OUT/f'{w}-{i}-{fn.__name__}.mp4'
     cmd=['ffmpeg','-y','-loglevel','error','-f','rawvideo','-pix_fmt','rgb24','-s',f'{w}x{h}','-r','30','-i','-',
          '-pix_fmt','yuv420p','-c:v','libx264','-preset','veryfast','-threads','3','-crf','15',path]
     with sp.Popen(cmd,stdin=sp.PIPE) as p:
-        for frame in segment(i,w,h):
+        for frame in fn(i,w,h):
             p.stdin.write(frame.tobytes())
         p.stdin.close()
         if p.wait():
@@ -258,18 +315,27 @@ def encode(job):
 
 def build():
     score()
-    n=len(GAMES)+1
-    with ProcessPoolExecutor(5) as pool:
+    n=len(GAMES)
+    with ProcessPoolExecutor(6) as pool:
         jobs=[(w,h,i) for w,h in [(1080,1920),(1920,1080)] for i in range(n)]
-        parts=list(pool.map(encode,jobs))
+        play=list(pool.map(encode,[(*job,segment) for job in jobs]))
+        holds=list(pool.map(encode,[(*job,reveal) for job in jobs]))
+        logos=list(pool.map(encode,[(w,h,n,segment) for w,h in [(1080,1920),(1920,1080)]]))
+    parts=[]
+    for k in range(2):
+        for i in range(k*n,(k+1)*n):
+            parts.extend([play[i],holds[i]])
+        parts.append(logos[k])
+    n=2*n+1
     for name,clips in [('hype_9x16',parts[:n]),('hype',parts[n:])]:
         manifest=OUT/'clips.txt'
         manifest.write_text(''.join(f"file '{p.name}'\n" for p in clips))
+        # AAC encoding reduces integrated loudness by 0.2 LU on this mix.
         sp.run(['ffmpeg','-loglevel','error','-y','-f','concat','-i',manifest,'-i',OUT/'score.wav',
-                '-c:v','copy','-af','loudnorm=I=-14:TP=-2:LRA=7','-ar','48000','-c:a','aac','-b:a','192k',
+                '-c:v','copy','-af','loudnorm=I=-13.8:TP=-2:LRA=7','-ar','48000','-c:a','aac','-b:a','192k',
                 '-movflags','+faststart',OUT/(name+'.mp4')],check=True)
     small=OUT/'hype_discord.mp4'
-    rate=min(3400,int(59000/(2.4*len(GAMES)+2))-210)
+    rate=min(3400,int(59000/(2.4*len(GAMES)+2.4))-210)
     sp.run(['ffmpeg','-y','-loglevel','error','-i',OUT/'hype.mp4','-vf','scale=1280:720:flags=lanczos',
             '-c:v','libx264','-b:v',f'{rate}k','-maxrate',f'{rate}k','-bufsize','1700k','-c:a','copy',
             '-movflags','+faststart',small],check=True)
@@ -278,6 +344,9 @@ def build():
     for p in parts:
         p.unlink()
     manifest.unlink()
+    for w,h,i in jobs:
+        for suffix in ['-gray.png','-color.png','-source.png','.npy']:
+            (OUT/f'{w}-{i}{suffix}').unlink()
 
 if __name__=='__main__':
     build()
