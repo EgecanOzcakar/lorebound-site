@@ -15,13 +15,11 @@ The script reads Alegreya Sans Medium from that repo's local
 
 ## Logo ending
 
-`python3 tools/logo_ending.py` renders the three-second ending with its campfire
-and seal-hit sound into `studio-intro/` (9:16 and 16:9, 24 and 30 fps). It uses
+`python3 tools/logo_ending.py` renders the three-second ending with its strings and
+choir swell into `studio-intro/` (9:16 and 16:9, 24 and 30 fps). It uses
 `tools/intro.py`, so the same requirements apply. The logo lands at 1.000 s.
 
 `python3 tools/append_ending.py OUTDIR CLIP.mp4 ...` joins it to finished 1080x1920
-clips as new `*_logo.mp4` files, keeping each clip's frame rate and channel count.
+clips as new files, keeping each clip's frame rate and channel count.
 
-Both take `--sound fireworks|dreamy|inspiring` for the other sounds; without it they
-use the first version, a campfire and seal hit. Render the plain version first:
-dreamy and inspiring reuse its picture.
+Both take `--sound dreamy|fireworks|seal` for the sounds that were not chosen.

@@ -1,4 +1,4 @@
-"""Render the three-second Lorebound end seal. Run from this worktree."""
+"""Render the three-second Lorebound logo ending. Run from this worktree."""
 import argparse
 import io
 import json
@@ -358,7 +358,7 @@ def render(w,h,sound,wav):
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--sound',choices=('seal','fireworks','dreamy','inspiring'),default='seal')
+    parser.add_argument('--sound',choices=('seal','fireworks','dreamy','inspiring'),default='inspiring')
     sound = parser.parse_args().sound
     wav = mix(sound)
     render(1080,1920,sound,wav)

@@ -1,7 +1,7 @@
-"""Append the logo ending (tools/logo_ending.py) to finished 9:16 clips, as new *_logo.mp4 files.
+"""Append the logo ending (tools/logo_ending.py) to finished 9:16 clips, as new files.
 
 usage: append_ending.py [--sound NAME] OUTDIR CLIP.mp4 [CLIP.mp4 ...]
-Without --sound it uses the seal version.
+NAME is inspiring (default), dreamy, fireworks or seal.
 """
 from pathlib import Path
 import json, subprocess as sp, sys
@@ -31,7 +31,8 @@ def silent_tail(f):
     loud = np.nonzero(np.sqrt((b ** 2).mean(1)) > 10 ** (-30 / 20))[0]
     return (len(b) - 1 - loud[-1]) / 20
 
-def append(f, out, sound=''):
+def append(f, out, sound='inspiring'):
+    end = '' if sound == 'seal' else sound + '_'     # the seal version has no name in its files
     fps, frames, ch = probe(f)
     cut = round(max(0, silent_tail(f) - X) * fps)
     dur = (frames - cut) / fps
@@ -45,7 +46,7 @@ def append(f, out, sound=''):
           f'[2:a]{LAYOUT[ch]},{LIMIT},afade=t=in:d={X:.6f},adelay={round(at * 48000)}S:all=1[e];'
           f'[m][e]amix=inputs=2:duration=first:normalize=0,atrim=end={total:.6f}[o]')
     assert not out.exists(), f'{out} exists'
-    sp.run(['ffmpeg', '-v', 'error', '-n', '-i', f, '-i', END / f'ending_{sound and sound + "_"}9x16_{fps}.mp4', '-i', END / f'ending_{sound or "mix"}.wav',
+    sp.run(['ffmpeg', '-v', 'error', '-n', '-i', f, '-i', END / f'ending_{end}9x16_{fps}.mp4', '-i', END / f'ending_{end[:-1] or "mix"}.wav',
             '-filter_complex', fc, '-map', '[v]', '-map', '[o]', '-c:v', 'libx264', '-profile:v', 'high', '-preset', 'slow',
             '-crf', '16', '-maxrate', '12M', '-bufsize', '24M', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '192k', '-ar', '48000',
             '-ac', str(ch), '-movflags', '+faststart', out], check=True)
@@ -55,10 +56,10 @@ def append(f, out, sound=''):
 
 if __name__ == '__main__':
     args = sys.argv[1:]
-    sound = ''
+    sound = 'inspiring'
     if args[0] == '--sound':
         sound, args = args[1], args[2:]
     outdir = Path(args[0])
     outdir.mkdir(parents=True, exist_ok=True)
     for name in args[1:]:
-        append(Path(name), outdir / f'{Path(name).stem}_logo{sound and "_" + sound}.mp4', sound)
+        append(Path(name), outdir / f'{Path(name).stem}_logo_{sound}.mp4', sound)
