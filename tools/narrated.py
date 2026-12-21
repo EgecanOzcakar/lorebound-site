@@ -17,7 +17,7 @@ overwritten.
 
   SORCMERC=~/sorcmerc VO=/path/to/mp3s python3 tools/narrated.py [lore|forge-log-1]
 
-VO holds lore.mp3 and forge-log-1.mp3. Swap in your own recording under the same
+VO holds <name>.mp3 for each short. Swap in your own recording under the same
 name and re-run: shots are timed to the words file, so re-time it (or keep the
 pacing) if your read is faster or slower.
 """
@@ -60,8 +60,21 @@ SHOTS = {
         (2.9, "crop", ("boss", 6.5, (1000, 240, 920, 780))),      # The wyrms remember being fed.
         (4.4, "card", ("end",)),
     ],
+    # Forge Log #1, final: what a merc's death does (sorcmerc docs/plan/2026-09-25-mercs-remembered.md).
     "forge-log-1": [
-        (2.9, "card", ("title",)),                                 # Forge Log, number one.
+        (2.8, "card", ("title", "When a merc dies")),              # Forge Log, number one.
+        (3.6, "crop", ("lair", 23.5, (900, 150, 1000, 620))),      # a death costs more than a sword
+        (3.0, "crop", ("aftermath", 3.0, (580, 40, 760, 1000))),   # Anyone close to the dead rolls a save.
+        (4.6, "crop", ("aftermath", 20.0, (260, 100, 1300, 880))), # Grieving: -1 to hit, seven days
+        (2.6, "crop", ("aftermath", 14.5, (260, 100, 1300, 880))), # Saw it happen? You can break too.
+        (5.6, "crop", ("aftermath", 31.3, (520, 120, 940, 840), 1.15)),  # At the next campfire...
+        (3.3, "after", (10.0, None, 1.65)),                        # the dead stay dead (the crossed-out portrait)
+        (3.6, "crop", ("aftermath", 21.5, (260, 100, 1300, 880))), # Should grief hit harder? Tell us...
+        (3.9, "card", ("discord", "Should grief hit harder?")),   # after the voice, so no subtitle sits on it
+    ],
+    # The first Forge Log cut, about the 9:16 framing; its voice also says "number one".
+    "forge-log-vertical": [
+        (2.9, "card", ("title", "Sorcmerc goes vertical")),        # Forge Log, number one.
         (3.1, "crop", ("lair", 17.25, (0, 0, 1920, 1080)), "16:9 SOURCE"),  # built for a wide screen
         (3.6, "naive", ("lair", 1.96)),                            # chopped out the middle. Half a menu
         (3.0, "naive", ("boss", 2.0)),                             # Half a number. The dice.
@@ -73,11 +86,11 @@ SHOTS = {
         (2.0, "split", ("boss", 26.83, 8.0)),                      # Same footage,
         (0.9, "split", ("boss", 12.08, 0.0)),                      # two seconds a shot
         (1.9, "after", (6.0,)),                                    # Now it reads on a phone.
-        (5.7, "card", ("discord",)),
+        (5.7, "card", ("discord", "What should we fix next?")),
     ],
 }
-MUSIC = {"lore": "unmapped.ogg", "forge-log-1": "settlement.ogg"}
-HOOK = {"lore": ("SORCMERC LORE", "The Last Tithe"), "forge-log-1": None}
+MUSIC = {"lore": "unmapped.ogg", "forge-log-1": "frontier.ogg", "forge-log-vertical": "settlement.ogg"}
+HOOK = {"lore": ("SORCMERC LORE", "The Last Tithe")}
 
 
 def esc(text):
@@ -121,9 +134,10 @@ def segment(i, dur, kind, args, extra=None):
         graph.append(f"[0]fps={FPS},crop=608:1080:656:0,scale={W}:{H},{chip('BEFORE', 60, 300, '0xe0644f')}[v0]")
         last = "v0"
     elif kind == "after":
-        (at,) = args
+        at, label, slow = (*args, "AFTER", 1.0)[:3]
         inputs = ["-ss", str(at), "-i", AFTER]
-        graph.append(f"[0]fps={FPS},{chip('AFTER', 60, 470, GOLD)}[v0]")
+        tag = f",{chip(label, 60, 470, GOLD)}" if label else ""
+        graph.append(f"[0]setpts={slow}*PTS,fps={FPS}{tag}[v0]")
         last = "v0"
     elif kind == "split":
         clip, at, after_at = args
@@ -135,7 +149,7 @@ def segment(i, dur, kind, args, extra=None):
                   + chip("BEFORE", 30, 330, "0xe0644f") + "," + chip("AFTER", 572, 330, GOLD) + "[v0]"]
         last = "v0"
     elif kind == "card":
-        (which,) = args
+        which, line = (*args, "")[:2]
         cap = SORC / "store/vertical_capsule.png"
         inputs = ["-loop", "1", "-i", cap]
         base = [f"[0]scale={W}:-2,crop={W}:1180:0:0,pad={W}:{H}:0:0:0x0a0808,fps={FPS}"]
@@ -147,12 +161,12 @@ def segment(i, dur, kind, args, extra=None):
         elif which == "discord":
             # Sits higher than the end card: the last subtitle is still up under it.
             base += [text("FORGE LOG #1", 1200, 60, GOLD),
-                     text("What should we fix next?", 1280, 76, CREAM, SERIF),
+                     text(line, 1280, 76, CREAM, SERIF),
                      text("discord.gg/9QSJa8DUPY", 1385, 56, CREAM)]
         else:  # title: the shot itself is dimmed, the words carry it
             base[0] += ",eq=brightness=-0.35"
             base += [text("FORGE LOG #1", 760, 120, GOLD),
-                     text("Sorcmerc goes vertical", 900, 84, CREAM, SERIF)]
+                     text(line, 900, 84, CREAM, SERIF)]
         graph.append(",".join(base) + f",fade=t=in:d=0.4[v0]")
         last = "v0"
     subprocess.run(FF + inputs + ["-filter_complex", ";".join(graph), "-map", f"[{last}]", "-t", str(dur),
@@ -197,7 +211,7 @@ def build(name):
     (TMP / "list.txt").write_text("".join(f"file '{p}'\n" for p in parts))
     picture = TMP / f"{name}_picture.mp4"
     overlay = ["null"]
-    if HOOK[name]:
+    if name in HOOK:
         small, big = HOOK[name]
         overlay = [text(small, 200, 50, GOLD, extra=":enable='lt(t,4)'"),
                    text(big, 270, 104, CREAM, SERIF, ":enable='lt(t,4)'")]

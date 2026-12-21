@@ -38,7 +38,33 @@ bible's own line for the Deeps.
 > Join the Discord: discord.gg/9QSJa8DUPY
 > #sorcmerc #tacticalrpg #fantasylore #indiegame #loreboundgames
 
-## B. "Forge Log #1" (devlog, before/after)
+## B. "Forge Log #1: When a merc dies" (devlog)
+
+What a death does in Sorcmerc, from sorcmerc's `docs/plan/2026-09-25-mercs-remembered.md`:
+anyone close to the dead rolls a save, a failure is Grieving (-1 to hit, seven days), a
+witness can be Shaken, the first campfire after speaks of the dead, and the dead stay dead
+across runs. Picture from the aftermath capture. Music: the game's `frontier.ogg`.
+
+| Time | Line | Picture |
+|---|---|---|
+| 0.0–2.8 | Forge Log, number one. | Title card "FORGE LOG #1 / When a merc dies" |
+| 2.8–6.4 | In Sorcmerc, a death costs more than a sword. | Goblin Camp, a critical hit (lair 23.5 s) |
+| 6.4–9.4 | Anyone who was close to the dead rolls a save. | Victory page (aftermath 3 s) |
+| 9.4–14.0 | Fail it, and they're Grieving: minus one to hit, for seven days. | Pike Sallow, Grieving (aftermath 20 s) |
+| 14.0–16.6 | Saw it happen? You can break too. | Ilsa Vane, Shaken (aftermath 14.5 s) |
+| 16.6–22.2 | At the next campfire, someone tells how the dead one joined. Nobody interrupts. | "At the fire" (aftermath 31.3 s) |
+| 22.2–25.5 | And the dead stay dead, even in your next run. | The 9:16 short's campfire, the dead crossed out |
+| 25.5–29.1 | Should grief hit harder? Tell us in the Discord. | Pike Sallow, Grieving |
+| 29.1–33.0 | (silence) | End card: "Should grief hit harder?" and the Discord link |
+
+**Caption**
+
+> When a merc dies, the company remembers.
+> Forge Log #1: Sorcmerc by Lorebound Games. Follow for the next log.
+> Should grief hit harder? Tell us: discord.gg/9QSJa8DUPY
+> #gamedev #indiedev #sorcmerc #devlog #loreboundgames
+
+## B2. "Forge Log: vertical framing" (first devlog cut, kept as `forge-log-vertical`)
 
 About the 9:16 framing in sorcmerc PR 584 (`tools/trailer/social.py`: each shot has its own
 tall field, a crop is never stretched, a UI element is shown whole or not at all). The

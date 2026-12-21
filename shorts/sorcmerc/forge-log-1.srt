@@ -3,73 +3,69 @@
 Forge Log, number one.
 
 2
-00:00:02,920 --> 00:00:04,600
-Sorcmerc was built for a wide
+00:00:02,840 --> 00:00:05,320
+In Sorcmerc, a death costs more
 
 3
-00:00:04,600 --> 00:00:05,480
-screen.
+00:00:05,320 --> 00:00:06,540
+than a sword.
 
 4
-00:00:05,480 --> 00:00:07,080
-Our first vertical cut just
+00:00:06,600 --> 00:00:07,800
+Anyone who was close to the
 
 5
-00:00:07,080 --> 00:00:08,520
-chopped out the middle.
+00:00:07,800 --> 00:00:09,560
+dead rolls a save.
 
 6
-00:00:08,520 --> 00:00:09,800
-Half a menu here.
+00:00:09,560 --> 00:00:11,640
+Fail it, and they're Grieving:
 
 7
-00:00:09,800 --> 00:00:11,160
-Half a number there.
+00:00:11,640 --> 00:00:12,760
+minus one to hit,
 
 8
-00:00:11,160 --> 00:00:12,920
-You couldn't read the dice.
+00:00:12,760 --> 00:00:14,280
+for seven days.
 
 9
-00:00:12,920 --> 00:00:14,760
-So we rebuilt it.
+00:00:14,280 --> 00:00:15,400
+Saw it happen?
 
 10
-00:00:14,760 --> 00:00:16,840
-Each shot now follows the fight,
+00:00:15,400 --> 00:00:16,760
+You can break too.
 
 11
-00:00:16,840 --> 00:00:18,680
-and every piece of UI is either
+00:00:16,760 --> 00:00:18,120
+At the next campfire,
 
 12
-00:00:18,680 --> 00:00:19,760
-whole on screen,
+00:00:18,120 --> 00:00:19,640
+someone tells how the dead one
 
 13
-00:00:19,760 --> 00:00:20,920
-or gone.
+00:00:19,640 --> 00:00:20,620
+joined.
 
 14
-00:00:20,920 --> 00:00:22,520
-Nothing gets stretched.
+00:00:20,680 --> 00:00:22,200
+Nobody interrupts.
 
 15
-00:00:22,520 --> 00:00:24,400
-Same footage, same two seconds
+00:00:22,200 --> 00:00:24,040
+And the dead stay dead,
 
 16
-00:00:24,400 --> 00:00:25,400
-a shot.
+00:00:24,040 --> 00:00:25,800
+even in your next run.
 
 17
-00:00:25,400 --> 00:00:27,260
-Now it reads on a phone.
+00:00:25,800 --> 00:00:27,320
+Should grief hit harder?
 
 18
-00:00:27,320 --> 00:00:28,720
-Next log, we'll show what you
-
-19
-00:00:28,720 --> 00:00:30,640
-ask for in the Discord.
+00:00:27,320 --> 00:00:29,120
+Tell us in the Discord.
