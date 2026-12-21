@@ -1,4 +1,5 @@
 """Render the three-second Lorebound end seal. Run from this worktree."""
+import argparse
 import io
 import json
 import subprocess as sp
@@ -15,7 +16,7 @@ RATE = 48000
 WAV = out / 'ending_mix.wav'
 
 
-def mix():
+def seal_mix():
     rng = np.random.default_rng(17)
     t = np.arange(3 * RATE) / RATE
     u = np.maximum(t - 1, 0)
@@ -46,14 +47,156 @@ def mix():
     center = .76*fire() + .84*hit*(1-np.exp(-4500*u))
     x = np.column_stack([center + .33*fire() for _ in range(2)])
     x = np.tanh(2.35*x) * np.sin(np.clip((3-t)*2, 0, 1)*pi/2)[:, None]**2
+    return x
+
+
+T = np.arange(3 * RATE) / RATE
+TAU = 2*pi
+
+
+def rise(t, duration):
+    return np.sin(.5*pi*np.clip(t/duration, 0, 1))**2
+
+
+def pitch(midi):
+    return 440 * 2**((midi-69)/12)
+
+
+def band(x, lo, hi):
+    return signal.sosfilt(signal.butter(3, [lo,hi], 'bandpass', fs=RATE, output='sos'), x)
+
+
+def pan(x, position):
+    angle = (position+1)*pi/4
+    return x[:,None]*np.array([cos(angle), sin(angle)])
+
+
+def space(x, decay, wet):
+    # Independent diffuse reflections, with a short gap for articulation.
+    rng = np.random.default_rng(301)
+    mono = x.mean(axis=1)
+    for channel in x.T:
+        ir = rng.normal(size=len(T))*rise(T-.025,.055)*np.exp(-T*decay)
+        tail = signal.fftconvolve(mono, band(ir,140,5900))[:len(T)]
+        channel += wet*mono.std()*tail/tail.std()
+    return x
+
+
+def fireworks():
+    rng = np.random.default_rng(819)
+
+    def air(lo, hi, n=len(T)):
+        v = band(rng.normal(size=n), lo, hi)
+        return v/v.std()
+
+    q = np.clip((T-.30)/.66,0,1)
+    phase = TAU*np.cumsum(570+970*q**1.5+12*np.sin(41*T)+5*air(3,16))/RATE
+    flute = .17*np.sin(phase)+.038*np.sin(2*phase)+.075*air(980,3600)
+    x = pan(flute*rise(q,.44)*rise(1-q,.26),-.17)
+    u = np.maximum(T-1,0)
+    cloud = .39*air(75,178)+.29*air(185,460)+.11*air(420,910)
+    cloud += .38*np.sin(TAU*(89*u+1-np.exp(-31*u)))
+    bloom = cloud*rise(u,.023)*np.exp(-7.5*u)
+    x += pan(bloom,0)
+    for delay, side, level in [(.139,-.58,.24),(.227,.68,.16),(.382,-.3,.08)]:
+        x += pan(np.interp(T-delay,T,bloom)*level,side)
+    for i, key in enumerate([55,62,71,76]):
+        x += pan(.115*np.sin(TAU*pitch(key)*u)*rise(u,.24)*np.exp(-1.25*u),.32*(-1)**i)
+    # A dense spray breaking into individual, pitched flecks.
+    for _ in range(235):
+        age = 1.59*rng.random()**1.9
+        start = round((1.044+age)*RATE)
+        v = T[:7200]
+        f = rng.uniform(2200,7900)
+        grain = air(f*.67,f*1.33,len(v))+.58*np.sin(TAU*f*v)
+        grain *= rise(v,.002)*np.exp(-v*rng.uniform(56,280))
+        x[start:start+len(v)] += pan(grain*rng.uniform(.046,.19)*exp(-.69*age),rng.uniform(-1,1))
+    return space(x,4,.22)
+
+
+def dreamy():
+    rng = np.random.default_rng(71)
+    x = np.zeros((len(T),2))
+    # D major ninth with a high, floating sixth.
+    for i, key in enumerate([57,64,50,61,66,71,76]):
+        t = T-(.12 if i<2 else 1)
+        env = rise(t,.75 if i<2 else .29)*np.exp(-.64*np.maximum(t-.55,0))
+        for side in (-1,1):
+            phase = TAU*pitch(key)*T + side*.52*np.sin(4*T+i)+rng.uniform(0,TAU)
+            tone = np.sin(phase)+.24*np.sin(2*phase)+.16*np.sin(3*phase)*np.sin(3*T+i)
+            x += pan(.11*tone*env,side*.63)
+    for at,key,level,side in [(.26,69,.38,-.42),(.52,76,.29,.35),(.76,81,.21,-.18),
+                              (1,74,.55,0),(1.08,81,.32,.46),(1.22,88,.19,-.55),
+                              (1.59,85,.16,.3),(1.97,81,.12,-.36)]:
+        t = np.maximum(T-at,0)
+        for ratio,amp in [(1,1),(2,.36),(3,.14),(4.008,.08)]:
+            note = np.sin(TAU*pitch(key)*ratio*t)*np.exp(-2.2*ratio*t)
+            x += pan(level*amp*note*rise(t,.012),side)
+    # Breath and a high octave halo swell behind the plucks.
+    halo = rise(T-1,.46)*np.exp(-1.1*np.maximum(T-1.46,0))
+    for side in (-1,1):
+        breath = band(rng.normal(size=len(T)),2600,7900)
+        shimmer = sum(np.sin(TAU*pitch(k)*T+.65*np.sin(k+T*side*6)) for k in (93,100,105))
+        x += pan((.023*breath+.016*shimmer)*halo,side*.8)
+    return space(x,1.86,.74)
+
+
+def inspiring():
+    rng = np.random.default_rng(12)
+    x = np.zeros((len(T),2))
+    # C to F. Build individual desks from band-limited harmonic tables.
+    grid = np.arange(2048)*TAU/2048
+    for at, keys in [(.05,[36,48,55,60,64,67]), (1,[41,48,53,57,65,69])]:
+        t = np.maximum(T-at,0)
+        env = (.66*rise(t,.97)**.6*rise(1.025-T,.044) if at<1 else
+               rise(t,.015)*(.96+.04*rise(t,.37))*np.exp(-1.27*np.maximum(t-.51,0)))
+        for i,key in enumerate(keys):
+            f = pitch(key)
+            for choir in (False,True):
+                table = np.zeros_like(grid)
+                for n in range(1, int(8500/f)):
+                    hz = n*f
+                    if choir:
+                        colour = .19+sum(a*pulse(hz-c,w) for c,w,a in
+                                         [(780,144,3),(1190,170,2),(2750,315,1.2)])
+                    else:
+                        colour = (.48+.65*pulse(hz-510,350)+.52*pulse(hz-2450,1100))
+                    table += colour*n**(-1.24 if choir else -1)*np.sin(n*grid+rng.uniform(0,TAU))
+                table /= table.std()
+                for j in range(5):
+                    cents = (j-2)*3+rng.uniform(-1,1)
+                    cents += rng.uniform(5,13)*np.sin(TAU*rng.uniform(4.5,6)*T+rng.uniform(0,TAU))
+                    phase = np.cumsum(f*2**(cents/1200))/RATE+rng.random()
+                    voice = np.interp(phase%1*TAU,np.r_[grid,TAU],np.r_[table,table[0]])
+                    voice *= 1+.13*np.sin(rng.uniform(4,9)*T+j)
+                    side = np.clip((i-2.5)*.13+(j-2)*.26,-1,1)
+                    x += pan(voice*env*(.78 if choir else 1),side)
+    return space(x,3.1,.49)
+
+
+def mix(sound='seal'):
+    if sound == 'seal':
+        return master(seal_mix(), WAV, seal=True)
+    x = {'fireworks':fireworks,'dreamy':dreamy,'inspiring':inspiring}[sound]()
+    x = signal.sosfilt(signal.butter(2,35,'highpass',fs=RATE,output='sos'),x,axis=0)
+    x = np.tanh(.25*x/x.std())
+    fade = rise(3-T,.8)[:,None]
+    # Correct residual bias inside the music, preserving silent lead-ins.
+    weight = rise(T-.35,.5)[:,None]
+    x -= weight*(fade*x).sum(axis=0)/(fade*weight).sum()
+    return master(x*fade, out/f'ending_{sound}.wav')
+
+
+def master(x, dest, seal=False):
     # Measure first, then apply one fixed gain to preserve transient timing.
     log = sp.run(['ffmpeg','-f','f32le','-ar',str(RATE),'-ac','2','-i','-',
                   '-af','loudnorm=print_format=json','-f','null','-'],
                  input=x.astype('<f4').tobytes(), stderr=sp.PIPE, check=True).stderr
     stats = json.loads(log[log.rindex(b'{'):log.rindex(b'}')+1])
-    gain = min(-14-float(stats['input_i']), -2-float(stats['input_tp']))
+    gain = min((-14 if seal else -14.5)-float(stats['input_i']), (-2 if seal else -2.6)-float(stats['input_tp']))
     print(f"Master gain {gain:+.2f} dB", flush=True)
-    wavfile.write(WAV, RATE, (x*10**(gain/20)).astype('float32'))
+    wavfile.write(dest, RATE, (x*10**(gain/20)).astype('float32'))
+    return dest
 
 
 def seal(vertical):
@@ -83,7 +226,62 @@ def seal(vertical):
     return im
 
 
-def frame(t, logo):
+def fireworks_sky(im, t):
+    if t <= .35 or t >= 2.87:
+        return
+    x,y = ident.X,ident.Y
+    tall = im.width < im.height
+    top = y-(277 if tall else 107)
+    main = x-(126 if tall else 225)
+    draw = ImageDraw.Draw(im,'RGBA')
+    if t < 1:
+        def path(q):
+            return main-167*(1-q)+28*sin(pi*q), top+690*(1-q)**1.3
+
+        q = (t-.35)/.65
+        for i in range(39):
+            p = q-i*.007
+            if p <= 0:
+                break
+            a,b = path(p)
+            jitter = sin(i*71)*i*.12
+            draw.line((a+jitter,b,a+jitter+1,b+5), (255,178,68,int(240*(1-i/39)*ease(p*6))),2)
+        a,b = path(q)
+        glow(im,a,b,29,.76*ease(q*6))
+        draw.ellipse((a-3,b-3,a+3,b+3),(255,239,174,int(255*ease(q*6))))
+        return
+
+    rng = np.random.default_rng(921)
+    shells = [(1,main,top,278,1),
+              (1.21,x+(293 if tall else 442),top+25,165,.72),
+              (1.47,x-(345 if tall else 542),top+81,114,.54)]
+    for at,cx,cy,r,power in shells:
+        age = t-at
+        if age < 0:
+            break
+        glow(im,cx,cy,112,power*.83*pulse(age,.14))
+        for j in range(round(92*power)):
+            angle = j*2.4+rng.uniform(-.06,.06)
+            reach = r*rng.uniform(.42,1.08)
+            life = rng.uniform(.66,1.38)
+            intensity = power*(1-ease((age/life-.42)/.58))*(.81+.19*sin(32*age+j))
+            if intensity <= 0:
+                continue
+            # Drag slows radial motion as gravity bends the trails.
+            dx,dy = cos(angle)*reach,sin(angle)*reach
+            for k in range(10):
+                v = max(0,age-k*.013)
+                d = 1-exp(-3.6*v)
+                a,b = cx+dx*d,cy+dy*d+104*v*v
+                alpha = intensity*(1-ease((b-y-45)/65))*(1-k/10)**2
+                if k:
+                    draw.line((last_x,last_y,a,b),(255,177,63,int(202*alpha)),2)
+                else:
+                    draw.ellipse((a-1.6,b-1.6,a+1.6,b+1.6),(255,230,142,int(255*alpha)))
+                last_x,last_y = a,b
+
+
+def frame(t, logo, sparks=False):
     w,h = ident.sky.size
     x,y = ident.X, ident.Y
     u = t-1
@@ -101,6 +299,8 @@ def frame(t, logo):
             py = y+660-b*830-t*(40+c*110)
             power = ease((t-.35)/.6)*(.55+.4*sin(5*t+d*24))
             draw.line((px,py,px+1,py+3+c*6), (255,171,83,int(205*power)), 2)
+    if sparks:
+        fireworks_sky(im,t)
     if u < 0:
         q = ease((t-.4)/.6)
         glow(im,x,y,35+105*q,.38*q)
@@ -127,26 +327,39 @@ def frame(t, logo):
     return im
 
 
-def render(w,h):
-    ident.setup(w,h)
+def render(w,h,sound,wav):
     tag = '9x16' if w<h else '16x9'
-    logo = seal(w<h)
+    logo = None
+    prefix = '' if sound == 'seal' else sound + '_'
     for fps in (30,24):
-        dest = out / f'ending_{tag}_{fps}.mp4'
+        src = out / f'ending_{tag}_{fps}.mp4'
+        dest = out / f'ending_{prefix}{tag}_{fps}.mp4'
         print(dest, flush=True)
-        args = f'''ffmpeg -loglevel error -y -f rawvideo -pix_fmt rgb24 -s {w}x{h}
-            -r {fps} -i - -i {WAV} -c:v libx264 -threads 8 -preset fast -profile:v high
+        if sound in ('dreamy','inspiring') and src.exists():
+            sp.run(['ffmpeg','-loglevel','error','-y','-i',src,'-i',wav,
+                    '-map','0:v:0','-map','1:a:0','-c:v','copy','-c:a','aac',
+                    '-b:a','192k','-movflags','+faststart',dest],check=True)
+            continue
+        if logo is None:
+            ident.setup(w,h)
+            logo = seal(w<h)
+        inputs = ['ffmpeg','-loglevel','error','-y','-f','rawvideo','-pix_fmt','rgb24',
+                  '-s',f'{w}x{h}','-r',str(fps),'-i','-','-i',wav]
+        args = '''-c:v libx264 -threads 8 -preset fast -profile:v high
             -pix_fmt yuv420p -b:v 7M -maxrate 7M -bufsize 7M -x264-params nal-hrd=cbr
             -c:a aac -b:a 192k -movflags +faststart'''.split()
-        with sp.Popen([*args,dest],stdin=sp.PIPE) as proc:
+        with sp.Popen([*inputs,*args,dest],stdin=sp.PIPE) as proc:
             for i in range(3*fps):
-                proc.stdin.write(frame(i/fps,logo).tobytes())
+                proc.stdin.write(frame(i/fps,logo,sound=="fireworks").tobytes())
             proc.stdin.close()
             if proc.wait():
                 raise RuntimeError(dest)
 
 
 if __name__ == '__main__':
-    mix()
-    render(1080,1920)
-    render(1920,1080)
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--sound',choices=('seal','fireworks','dreamy','inspiring'),default='seal')
+    sound = parser.parse_args().sound
+    wav = mix(sound)
+    render(1080,1920,sound,wav)
+    render(1920,1080,sound,wav)

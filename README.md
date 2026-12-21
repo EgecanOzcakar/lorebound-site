@@ -21,3 +21,7 @@ and seal-hit sound into `studio-intro/` (9:16 and 16:9, 24 and 30 fps). It uses
 
 `python3 tools/append_ending.py OUTDIR CLIP.mp4 ...` joins it to finished 1080x1920
 clips as new `*_logo.mp4` files, keeping each clip's frame rate and channel count.
+
+Both take `--sound fireworks|dreamy|inspiring` for the other sounds; without it they
+use the first version, a campfire and seal hit. Render the plain version first:
+dreamy and inspiring reuse its picture.
