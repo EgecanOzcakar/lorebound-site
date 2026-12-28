@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="160" height="160" viewBox="0 0 160 160">
+<defs></defs>
+<!-- Lorebound gate, 2026-12 channel redraw: legs that never meet, a spire through the gap, a star in the door. Hand-drawn SVG. -->
+<g fill="none" stroke="#ffffff" stroke-width="20" stroke-linejoin="round">
+<path d="M 30 152 L 30 98 C 30 64 46 44 69 31"/><path d="M 130 152 L 130 98 C 130 64 114 44 91 31"/></g>
+<path d="M 80 2 L 86.5 38 L 80 56 L 73.5 38 Z" fill="#ffffff"/>
+<path d="M 80 72 L 85.5 98.5 L 112 104 L 85.5 109.5 L 80 136 L 74.5 109.5 L 48 104 L 74.5 98.5 Z" fill="#ffffff"/>
+</svg>
