@@ -23,6 +23,7 @@ choir swell into `studio-intro/` (9:16 and 16:9, 24 and 30 fps). It uses
 clips as new files, keeping each clip's frame rate and channel count.
 
 Both take `--sound dreamy|fireworks|seal` for the sounds that were not chosen.
+
 ## Studio hype trailer
 
 Run `python3 tools/hype.py` with FFmpeg (libx264 and AAC), Pillow, CairoSVG,
@@ -65,3 +66,7 @@ For a fresh Horde capture, run the following from `~/trailpartyops` on
   PATH="$bin:$PATH" gamescope --backend headless -W 1920 -H 1080 -- env GODOT=godot tools/trailer/record_all.sh --short
 )
 ```
+
+## Narrated shorts
+
+`tools/narrated.py` cuts the Sorcmerc narrated test shorts (lore story, Forge Log). Scripts, timings and captions: `shorts/sorcmerc/README.md`.
