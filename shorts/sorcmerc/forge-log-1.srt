@@ -1,0 +1,71 @@
+1
+00:00:00,600 --> 00:00:02,780
+Forge Log, number one.
+
+2
+00:00:02,840 --> 00:00:05,320
+In Sorcmerc, a death costs more
+
+3
+00:00:05,320 --> 00:00:06,540
+than a sword.
+
+4
+00:00:06,600 --> 00:00:07,800
+Anyone who was close to the
+
+5
+00:00:07,800 --> 00:00:09,560
+dead rolls a save.
+
+6
+00:00:09,560 --> 00:00:11,640
+Fail it, and they're Grieving:
+
+7
+00:00:11,640 --> 00:00:12,760
+minus one to hit,
+
+8
+00:00:12,760 --> 00:00:14,280
+for seven days.
+
+9
+00:00:14,280 --> 00:00:15,400
+Saw it happen?
+
+10
+00:00:15,400 --> 00:00:16,760
+You can break too.
+
+11
+00:00:16,760 --> 00:00:18,120
+At the next campfire,
+
+12
+00:00:18,120 --> 00:00:19,640
+someone tells how the dead one
+
+13
+00:00:19,640 --> 00:00:20,620
+joined.
+
+14
+00:00:20,680 --> 00:00:22,200
+Nobody interrupts.
+
+15
+00:00:22,200 --> 00:00:24,040
+And the dead stay dead,
+
+16
+00:00:24,040 --> 00:00:25,800
+even in your next run.
+
+17
+00:00:25,800 --> 00:00:27,320
+Should grief hit harder?
+
+18
+00:00:27,320 --> 00:00:29,120
+Tell us in the Discord.
