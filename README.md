@@ -12,3 +12,14 @@ Requires FFmpeg with libx264 and AAC, Git, NumPy, SciPy, Pillow and CairoSVG.
 Keep `~/sorcmerc` alongside this checkout for the studio vista and founding sting.
 The script reads Alegreya Sans Medium from that repo's local
 `origin/lorebound-intro` ref without switching branches.
+
+## Logo ending
+
+`python3 tools/logo_ending.py` renders the three-second ending with its strings and
+choir swell into `studio-intro/` (9:16 and 16:9, 24 and 30 fps). It uses
+`tools/intro.py`, so the same requirements apply. The logo lands at 1.000 s.
+
+`python3 tools/append_ending.py OUTDIR CLIP.mp4 ...` joins it to finished 1080x1920
+clips as new files, keeping each clip's frame rate and channel count.
+
+Both take `--sound dreamy|fireworks|seal` for the sounds that were not chosen.
